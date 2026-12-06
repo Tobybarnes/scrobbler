@@ -14,7 +14,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private let poller = MusicPoller()
     private let menuController = MenuController()
     private let settingsModel = SettingsModel()
-    private lazy var settingsWindow = SettingsWindowController(model: settingsModel)
 
     // MARK: - Status item
 
@@ -176,12 +175,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.configureCredentials()
         }
 
-        menuController.onCheckForUpdates = { [weak self] in
-            Task { @MainActor [weak self] in
-                await self?.checkForUpdates()
-            }
-        }
-
         menuController.onApproved = { [weak self] token in
             Task { @MainActor [weak self] in
                 await self?.handleApproved(token: token)
@@ -205,9 +198,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self?.handleDisconnect()
         }
 
-        menuController.onOpenSettings = { [weak self] in
-            self?.settingsWindow.show()
-        }
+        menuController.settings = settingsModel
+        // Redraw the menu whenever a setting changes (after the change lands).
+        settingsModel.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.rebuildMenu() }
+            .store(in: &cancellables)
+        rebuildMenu()
 
         settingsModel.onConnect = { [weak self] in
             Task { @MainActor [weak self] in await self?.handleConnect() }

@@ -15,12 +15,13 @@ struct AppState {
     var recentArtists: [(artist: String, count: Int)] = []
 }
 
+@MainActor
 class MenuController {
+    /// Settings shown in the Settings submenu. Set by AppDelegate.
+    weak var settings: SettingsModel?
     // Called by AppDelegate when menu items are tapped
     var onConnect: (() -> Void)?
     var onConfigureCredentials: (() -> Void)?
-    var onCheckForUpdates: (() -> Void)?
-    var onOpenSettings: (() -> Void)?
     var onApproved: ((String) -> Void)?      // passes the pending token
     var onPauseResume: (() -> Void)?
     var onLove: (() -> Void)?
@@ -54,14 +55,9 @@ class MenuController {
         }
 
         menu.addItem(NSMenuItem.separator())
-        let settingsItem = makeItem("Settings…", action: #selector(settingsTapped), target: self)
-        settingsItem.keyEquivalent = ","
+        let settingsItem = NSMenuItem(title: "Settings", action: nil, keyEquivalent: "")
+        settingsItem.submenu = buildSettingsMenu()
         menu.addItem(settingsItem)
-        menu.addItem(makeItem("Check for Updates…", action: #selector(checkForUpdatesTapped), target: self))
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        let versionItem = NSMenuItem(title: "Scrobbler \(version)", action: nil, keyEquivalent: "")
-        versionItem.isEnabled = false
-        menu.addItem(versionItem)
         menu.addItem(makeItem("Quit", action: #selector(quitTapped), target: self))
         return menu
     }
@@ -126,12 +122,91 @@ class MenuController {
         menu.addItem(makeItem("Disconnect from Last.fm", action: #selector(disconnectTapped), target: self))
     }
 
+    // MARK: - Settings submenu
+
+    private func buildSettingsMenu() -> NSMenu {
+        let sub = NSMenu()
+        sub.autoenablesItems = false
+        guard let s = settings else { return sub }
+
+        // Account
+        let status: String
+        switch s.account {
+        case .notConnected: status = "Last.fm: not connected"
+        case .waitingForApproval: status = "Last.fm: waiting for approval"
+        case .connected: status = "Last.fm: connected"
+        }
+        sub.addItem(disabled(status))
+        switch state.auth {
+        case .notAuthenticated:
+            let login = makeItem("Log in to Last.fm", action: #selector(connectTapped), target: self)
+            login.isEnabled = s.maskedAPIKey != nil
+            sub.addItem(login)
+        case .pendingApproval(let token):
+            sub.addItem(makeItem("I've approved it", action: #selector(approvedTapped(_:)), target: self)
+                .also { $0.representedObject = token })
+            sub.addItem(makeItem("Cancel", action: #selector(disconnectTapped), target: self))
+        case .authenticated:
+            sub.addItem(makeItem("Log out", action: #selector(disconnectTapped), target: self))
+        }
+
+        // Credentials
+        sub.addItem(NSMenuItem.separator())
+        sub.addItem(disabled("API key: \(s.maskedAPIKey ?? "not set")"))
+        sub.addItem(makeItem(s.maskedAPIKey == nil ? "Add credentials…" : "Change credentials…",
+                             action: #selector(configureCredentialsTapped), target: self))
+        sub.addItem(makeItem("Get an API key from Last.fm", action: #selector(getAPIKeyTapped), target: self))
+
+        // Scrobbling
+        sub.addItem(NSMenuItem.separator())
+        sub.addItem(makeItem("Scrobbling", action: #selector(pauseResumeTapped), target: self)
+            .also { $0.state = state.isScrobblingEnabled ? .on : .off })
+        sub.addItem(makeItem("Open at login", action: #selector(launchAtLoginTapped), target: self)
+            .also { $0.state = s.launchAtLogin ? .on : .off })
+
+        // Updates
+        sub.addItem(NSMenuItem.separator())
+        let check = makeItem(s.isCheckingForUpdates ? "Checking…" : "Check for Updates…",
+                             action: #selector(checkForUpdatesTapped), target: self)
+        check.isEnabled = !s.isCheckingForUpdates
+        sub.addItem(check)
+        sub.addItem(makeItem("Check automatically", action: #selector(autoCheckTapped), target: self)
+            .also { $0.state = s.checkForUpdatesAutomatically ? .on : .off })
+        if let last = s.lastUpdateCheck {
+            let f = RelativeDateTimeFormatter()
+            sub.addItem(disabled("Last checked \(f.localizedString(for: last, relativeTo: Date()))"))
+        }
+
+        // About
+        sub.addItem(NSMenuItem.separator())
+        sub.addItem(disabled("Version \(s.version) (\(s.build))"))
+        sub.addItem(makeItem("Scrobbler on GitHub", action: #selector(githubTapped), target: self))
+        return sub
+    }
+
+    private func disabled(_ title: String) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        return item
+    }
+
     // MARK: - Actions
+
+    @objc private func checkForUpdatesTapped() { settings?.onCheckForUpdates?() }
+    @objc private func autoCheckTapped() { settings?.checkForUpdatesAutomatically.toggle() }
+    @objc private func launchAtLoginTapped() {
+        guard let s = settings else { return }
+        s.setLaunchAtLogin(!s.launchAtLogin)
+    }
+    @objc private func getAPIKeyTapped() {
+        NSWorkspace.shared.open(URL(string: "https://www.last.fm/api/account/create")!)
+    }
+    @objc private func githubTapped() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/Tobybarnes/scrobbler")!)
+    }
 
     @objc private func connectTapped()           { onConnect?() }
     @objc private func configureCredentialsTapped() { onConfigureCredentials?() }
-    @objc private func checkForUpdatesTapped() { onCheckForUpdates?() }
-    @objc private func settingsTapped()        { onOpenSettings?() }
     @objc private func approvedTapped(_ sender: NSMenuItem) {
         onApproved?(sender.representedObject as? String ?? "")
     }
