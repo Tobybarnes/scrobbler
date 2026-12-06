@@ -20,6 +20,7 @@ class MenuController {
     var onConnect: (() -> Void)?
     var onConfigureCredentials: (() -> Void)?
     var onCheckForUpdates: (() -> Void)?
+    var onOpenSettings: (() -> Void)?
     var onApproved: ((String) -> Void)?      // passes the pending token
     var onPauseResume: (() -> Void)?
     var onLove: (() -> Void)?
@@ -53,6 +54,9 @@ class MenuController {
         }
 
         menu.addItem(NSMenuItem.separator())
+        let settingsItem = makeItem("Settings…", action: #selector(settingsTapped), target: self)
+        settingsItem.keyEquivalent = ","
+        menu.addItem(settingsItem)
         menu.addItem(makeItem("Check for Updates…", action: #selector(checkForUpdatesTapped), target: self))
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         let versionItem = NSMenuItem(title: "Scrobbler \(version)", action: nil, keyEquivalent: "")
@@ -127,6 +131,7 @@ class MenuController {
     @objc private func connectTapped()           { onConnect?() }
     @objc private func configureCredentialsTapped() { onConfigureCredentials?() }
     @objc private func checkForUpdatesTapped() { onCheckForUpdates?() }
+    @objc private func settingsTapped()        { onOpenSettings?() }
     @objc private func approvedTapped(_ sender: NSMenuItem) {
         onApproved?(sender.representedObject as? String ?? "")
     }

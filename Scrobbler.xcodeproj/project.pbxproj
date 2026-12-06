@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5E77A0012F4A4E8B8B2751C1 /* SettingsWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E77A0002F4A4E8B8B2751C1 /* SettingsWindow.swift */; };
 		1FE347B1D7D89BB31DB7B1F0 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAC4E978844A3142569FB38C /* SessionStore.swift */; };
 		20060301A326C58E2BAEC4A8 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52ACB0A3B55F9AE6DA8C1085 /* AppDelegate.swift */; };
 		2D0E4A400A36797DCC206BDE /* MusicPoller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454B02BB9C33CACE76D9ACA5 /* MusicPoller.swift */; };
@@ -39,6 +40,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		5E77A0002F4A4E8B8B2751C1 /* SettingsWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindow.swift; sourceTree = "<group>"; };
 		023ABCABE8E7A91F6BDF96D7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		339BEB413EFBCE51D1E6BDCC /* SessionStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStoreTests.swift; sourceTree = "<group>"; };
 		454B02BB9C33CACE76D9ACA5 /* MusicPoller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPoller.swift; sourceTree = "<group>"; };
@@ -98,6 +100,7 @@
 				FEB95410255C62AE8D55DFCA /* LastFMClient.swift */,
 				468A3BB2E421C5DADEC519D7 /* main.swift */,
 				A5C47D37BEE816EB3B92B702 /* MenuController.swift */,
+				5E77A0002F4A4E8B8B2751C1 /* SettingsWindow.swift */,
 				4F223B618B8677FE78E3EEB3 /* Models.swift */,
 				454B02BB9C33CACE76D9ACA5 /* MusicPoller.swift */,
 				DB7A38D4726ED1F8916C781F /* ScrobbleEngine.swift */,
@@ -221,6 +224,7 @@
 				D1CA5E4BB2F8FE74F0F81784 /* CredentialStore.swift in Sources */,
 				89823BA9D70710875E650506 /* LastFMClient.swift in Sources */,
 				A332303E76FD746D691E4911 /* MenuController.swift in Sources */,
+				5E77A0012F4A4E8B8B2751C1 /* SettingsWindow.swift in Sources */,
 				C22027246BC8640050B8D007 /* Models.swift in Sources */,
 				2D0E4A400A36797DCC206BDE /* MusicPoller.swift in Sources */,
 				B8B1BA69683A1E9718C22AE5 /* ScrobbleEngine.swift in Sources */,

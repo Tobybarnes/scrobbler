@@ -13,6 +13,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var scrobbleEngine: ScrobbleEngine?
     private let poller = MusicPoller()
     private let menuController = MenuController()
+    private let settingsModel = SettingsModel()
+    private lazy var settingsWindow = SettingsWindowController(model: settingsModel)
 
     // MARK: - Status item
 
@@ -22,7 +24,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - App state
 
     private var appState = AppState() {
-        didSet { rebuildMenu() }
+        didSet { rebuildMenu(); syncSettings() }
     }
 
     private var recentScrobbleCounts: [String: Int] = [:]  // artist → count
@@ -34,6 +36,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupStatusItem()
         setupMenuCallbacks()
         checkAuthAndStart()
+        if settingsModel.checkForUpdatesAutomatically {
+            Task { @MainActor [weak self] in await self?.checkForUpdates(silent: true) }
+        }
     }
 
     // MARK: - Main menu
@@ -126,6 +131,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.lastFMClient.credentials = credentials
+                self.syncSettings()
                 if credentials != nil, let sessionKey {
                     self.appState.auth = .authenticated
                     self.startPolling(sessionKey: sessionKey)
@@ -197,6 +203,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menuController.onDisconnect = { [weak self] in
             self?.handleDisconnect()
+        }
+
+        menuController.onOpenSettings = { [weak self] in
+            self?.settingsWindow.show()
+        }
+
+        settingsModel.onConnect = { [weak self] in
+            Task { @MainActor [weak self] in await self?.handleConnect() }
+        }
+        settingsModel.onApproved = { [weak self] in
+            guard let self, case .pendingApproval(let token) = self.appState.auth else { return }
+            Task { @MainActor [weak self] in await self?.handleApproved(token: token) }
+        }
+        settingsModel.onDisconnect = { [weak self] in self?.handleDisconnect() }
+        settingsModel.onChangeCredentials = { [weak self] in
+            self?.configureCredentials()
+            self?.syncSettings()
+        }
+        settingsModel.onToggleScrobbling = { [weak self] in self?.menuController.onPauseResume?() }
+        settingsModel.onCheckForUpdates = { [weak self] in
+            Task { @MainActor [weak self] in await self?.checkForUpdates() }
         }
 
         menuController.onQuit = {
@@ -274,9 +301,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ = runModalInFront(alert)
     }
 
-    private func checkForUpdates() async {
+    private func syncSettings() {
+        switch appState.auth {
+        case .notAuthenticated: settingsModel.account = .notConnected
+        case .pendingApproval: settingsModel.account = .waitingForApproval
+        case .authenticated: settingsModel.account = .connected
+        }
+        settingsModel.isScrobblingEnabled = appState.isScrobblingEnabled
+        settingsModel.maskedAPIKey = SettingsModel.mask(lastFMClient.credentials?.apiKey)
+    }
+
+    /// `silent` is used for the automatic check at launch: it only speaks up
+    /// when an update exists, never for "up to date" or network errors.
+    private func checkForUpdates(silent: Bool = false) async {
+        settingsModel.isCheckingForUpdates = true
+        defer { settingsModel.isCheckingForUpdates = false }
         do {
-            guard let release = try await updateService.checkForUpdate() else {
+            let found = try await updateService.checkForUpdate()
+            settingsModel.recordUpdateCheck()
+            guard let release = found else {
+                if silent { return }
                 showAlert("You’re up to date", message: "Scrobbler \(updateService.currentVersion) is the latest available version.")
                 return
             }
@@ -292,6 +336,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             NSWorkspace.shared.open(Bundle.main.bundleURL)
             NSApplication.shared.terminate(nil)
         } catch {
+            if silent { return }
             showAlert("Update failed", message: error.localizedDescription)
         }
     }
